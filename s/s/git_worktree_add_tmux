@@ -61,6 +61,17 @@ existing_worktree="$(
     '
 )"
 
+# Prints remote-tracking branches that exactly match the requested branch name.
+remote_branches_for_name() {
+  local remote
+
+  git -C "$repo_root" remote | while IFS= read -r remote; do
+    if git -C "$repo_root" show-ref --verify --quiet "refs/remotes/$remote/$name"; then
+      printf '%s/%s\n' "$remote" "$name"
+    fi
+  done
+}
+
 dir_name="${name//\//-}"
 
 cwd_parent="$(cd .. && pwd -P)"
@@ -80,9 +91,57 @@ else
     exit 2
   fi
 
-  # Prefer creating a new branch; fall back to using an existing one.
-  if ! git -C "$repo_root" worktree add -b "$name" "$worktree_dir" >/dev/null; then
+  if git -C "$repo_root" show-ref --verify --quiet "refs/heads/$name"; then
     git -C "$repo_root" worktree add "$worktree_dir" "$name" >/dev/null
+  else
+    if ! git -C "$repo_root" fetch --all --prune --quiet; then
+      echo "Warning: fetch failed; remote-only branches may not be discovered" >&2
+    fi
+
+    remote_branches=()
+    while IFS= read -r branch; do
+      remote_branches+=("$branch")
+    done < <(remote_branches_for_name)
+    remote_branch=""
+
+    case "${#remote_branches[@]}" in
+      0)
+        ;;
+      1)
+        remote_branch="${remote_branches[0]}"
+        ;;
+      *)
+        default_remote="$(git -C "$repo_root" config --get checkout.defaultRemote || true)"
+        if [[ -n "$default_remote" ]]; then
+          for branch in "${remote_branches[@]}"; do
+            if [[ "$branch" == "$default_remote/$name" ]]; then
+              remote_branch="$branch"
+              break
+            fi
+          done
+        fi
+
+        if [[ -z "$remote_branch" ]]; then
+          for branch in "${remote_branches[@]}"; do
+            if [[ "$branch" == "origin/$name" ]]; then
+              remote_branch="$branch"
+              break
+            fi
+          done
+        fi
+
+        if [[ -z "$remote_branch" ]]; then
+          printf 'Error: branch exists on multiple remotes: %s\n' "${remote_branches[*]}" >&2
+          exit 2
+        fi
+        ;;
+    esac
+
+    if [[ -n "$remote_branch" ]]; then
+      git -C "$repo_root" worktree add --track -b "$name" "$worktree_dir" "$remote_branch" >/dev/null
+    else
+      git -C "$repo_root" worktree add -b "$name" "$worktree_dir" >/dev/null
+    fi
   fi
 fi
 
