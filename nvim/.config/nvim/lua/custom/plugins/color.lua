@@ -7,7 +7,7 @@ return {
       vim.g.zenbones_italic_comments = false
       vim.g.zenbones_lightness = 'bright'
       -- vim.g.zenbones_darken_non_text = 99
-      -- vim.g.zenbones_darken_comments = 30
+      vim.g.zenbones_darken_comments = 50
       vim.api.nvim_create_autocmd({ 'ColorScheme' }, {
         pattern = 'zenbones',
         callback = function()
