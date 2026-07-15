@@ -9,12 +9,14 @@ Oracle bundles your prompt + selected files into one “one-shot” request so a
 
 ## Main use case (browser, GPT‑5Pro)
 
-Default workflow here: `--engine browser` with GPT‑5 Pro in ChatGPT. This is the “human in the loop” path: it can take ~10 minutes to ~1 hour; expect a stored session you can reattach to.
+Default workflow here: `--engine browser` with GPT‑5 Pro in ChatGPT, launched with manual login and short auto-reattach polling. This is the “human in the loop” path: it can take ~20 minutes to ~1 hour; expect a stored session you can reattach to. Wait at least 20 minutes.
 
 Recommended defaults:
 
 - Engine: browser (`--engine browser`)
-- `--browser-hide-window` to avoid focusing the browser and disrupting user flow;
+- `--browser-manual-login` so ChatGPT login/model selection can be handled manually when needed.
+- `--browser-auto-reattach-delay 5s --browser-auto-reattach-interval 3s --browser-auto-reattach-timeout 60s` so transient browser detaches are retried automatically.
+- `--browser-archive always` so completed Oracle conversations are archived after local artifacts are saved.
 - Attachments: directories/globs + excludes; avoid secrets.
 
 ## Golden path (fast + reliable)
@@ -23,6 +25,7 @@ Recommended defaults:
 2. Preview what you’re about to send (`--dry-run` + `--files-report` when needed).
 3. Run in browser mode for the usual GPT‑5 Pro ChatGPT workflow; use API only when you explicitly want it.
 4. If the run detaches/timeouts: reattach to the stored session (don’t re-run).
+5. After every run, verify that its ChatGPT conversation is archived. Manually archive any conversation left behind by an interrupted or failed run.
 
 ## Commands (preferred)
 
@@ -37,7 +40,17 @@ Recommended defaults:
   - `npx -y @steipete/oracle --dry-run summary --files-report -p "<task>" --file "src/**"`
 
 - Browser run (main path; long-running is normal):
-  - `npx -y @steipete/oracle --engine browser -p "<task>" --file "src/**"`
+
+  ```bash
+  oracle --engine browser --browser-manual-login \
+    --browser-auto-reattach-delay 5s \
+    --browser-auto-reattach-interval 3s \
+    --browser-auto-reattach-timeout 60s \
+    --browser-archive always \
+    -p "your prompt"
+  ```
+
+  Add `--file ...` flags after the prompt when attaching repo context.
 
 - Manual paste fallback (assemble bundle, copy to clipboard):
   - `npx -y @steipete/oracle --render --copy -p "<task>" --file "src/**"`
