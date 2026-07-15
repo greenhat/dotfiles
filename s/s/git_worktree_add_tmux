@@ -6,7 +6,8 @@ usage() {
 Usage: git-wt-tmux [NAME]
 
 Creates (or reuses) a git worktree for branch NAME, opens a new tmux window in
-the current session named NAME, and starts it in that worktree directory.
+the current session named NAME, and starts it in that worktree directory with
+CARGO_TARGET_DIR set to its target subdirectory.
 
 Directory:
   - Defaults to the parent of your current directory: ../<NAME>
@@ -145,5 +146,8 @@ else
   fi
 fi
 
-window_id="$(tmux new-window -P -F '#{window_id}' -n "$name" -c "$worktree_dir")"
+cargo_target_dir="$worktree_dir/target"
+mkdir -p "$cargo_target_dir"
+
+window_id="$(tmux new-window -P -F '#{window_id}' -n "$name" -c "$worktree_dir" -e "CARGO_TARGET_DIR=$cargo_target_dir")"
 tmux select-window -t "$window_id" >/dev/null
