@@ -75,7 +75,7 @@ SAVEHIST=100000
 
 setopt    APPEND_HISTORY     #Append history to the history file (no overwriting)
 setopt    SHARE_HISTORY      #Share history across terminals
-setopt    INC_APPEND_HISTORY  #Immediately append to the history file, not just when a term is killed
+unsetopt  INC_APPEND_HISTORY INC_APPEND_HISTORY_TIME
 
 # End of lines configured by zsh-newuser-install
 # The following lines were added by compinstall
@@ -197,5 +197,14 @@ fixssh() {
 eval "$(starship init zsh)"
 
 [ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
+
+if (( $+widgets[fzf-history-widget] )); then
+  function fzf-history-widget-with-import() {
+    fc -RI
+    zle fzf-history-widget
+  }
+  zle -N fzf-history-widget-with-import
+  bindkey '^R' fzf-history-widget-with-import
+fi
 
 setopt IGNORE_EOF
