@@ -22,7 +22,7 @@ codebase with `cargo make format-rust`.
 
 Always document modules, functions and types. 
 Don't explain the implementation.
-Add code comments to tricky parts of the code.
+Add code comments to tricky the parts of the code.
 
 # git commit rules
 
