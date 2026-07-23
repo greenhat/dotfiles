@@ -41,9 +41,10 @@ your turn to wait for my reply. Do not use the interactive AskUserQuestion
 picker: it has a non-configurable ~60s timeout that discards my answer, whereas a
 plain-text question waits indefinitely.
 
-
 # Delegating
 
-With the goal to preserve tokens offload tasks to:
-- Opus sub-agent (with `max` reasoning effort) whenever the task is suitable for Opus.
-- codex for harder coding and debugging tasks.
+With the goal to preserve tokens offload tasks to: 
+- codex for coding and debugging tasks
+- if the codex is not a good fit, use Opus sub-agent (with `max` reasoning effort) whenever the task is suitable for Opus.
+
+Don't interact with GitHub issues, PR, or discussions without me explicitly asking for it. 
