@@ -156,7 +156,7 @@ export FZF_CTRL_T_OPTS="--preview 'batcat --style=numbers --color=always --line-
 export FZF_ALT_C_OPTS="--preview 'tree -C {} | head -200'"
 
 # Set up fzf key bindings and fuzzy completion (fzf 0.48.0 or later)
-source <(fzf --zsh)
+# source <(fzf --zsh)
 
 # alias pi="pacman -Slq | fzf --multi --preview 'pacman -Si {1}' | xargs -ro sudo pacman -S"
 # alias pd="pacman -Qq | fzf --multi --preview 'pacman -Qi {1}' | xargs -ro sudo pacman -Rns"
@@ -208,3 +208,8 @@ if (( $+widgets[fzf-history-widget] )); then
 fi
 
 setopt IGNORE_EOF
+
+# Added by OrbStack: command-line tools and integration
+# This won't be added again if you remove it.
+source ~/.orbstack/shell/init.zsh 2>/dev/null || :
+
