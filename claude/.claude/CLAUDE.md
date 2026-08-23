@@ -20,6 +20,7 @@ codebase with `cargo make format-rust`.
 
 ## Documentation
 
+Use the ASD-STE100 simplified technical English.
 Always document modules, functions and types. 
 Don't explain the implementation.
 Add code comments to tricky the parts of the code.
@@ -30,9 +31,9 @@ Commit only if I'm explicitly asking for it.
 Never commit `review.md` file. 
 Don't put in any co-authors.
 
-# Miden SDK changelog
+# Migration instructions on Miden SDK changes
 
-Any user-facing changes in the crates in the `sdk` folder should be mentioned in the sdk/sdk/CHANGELOG.md. Migration instruction should be provided if needed in sdk/sdk/MIGRATION.md and mentioned (linking MIGRATION.md) in the changelog item.
+Any user-facing changes in the crates in the `sdk` folder should be analyzed and migration instruction should be provided if needed in sdk/sdk/MIGRATION.md.
 
 # Asking questions
 
@@ -43,8 +44,20 @@ plain-text question waits indefinitely.
 
 # Delegating
 
-With the goal to preserve tokens offload tasks to: 
-- codex for coding and debugging tasks
-- if the codex is not a good fit, use Opus sub-agent (with `max` reasoning effort) whenever the task is suitable for Opus.
+With the goal to preserve tokens aggresively offload any exploration, coding and debugging tasks that does not require your (Fable) level of intelligence to codex or Opus sub-agent.
+
+Delegate to Opus (or codex) by default:
+- Codebase exploration and API surveys — "how does X work", "where is Y used", cross-repo greps.
+- Mechanical coding — test fixtures, wrapper functions, doc pages, README updates, applying a settled pattern across files, churn from a signature change.
+- Compile-fix-recompile debugging loops and test-suite triage.
+
+Keep inline (Fable):
+- Design decisions and their trade-offs, ABI/protocol contracts, unsafe code and its safety arguments, security-sensitive validation logic, and anything where a wrong first attempt is expensive to notice.
+
+The working pattern for mixed tasks: I decide the design inline, write a precise spec with file paths and acceptance criteria, hand it to the subagent, and review what comes back. 
+
+## Communication
+
+Always talk using the ASD-STE100 simplified technical English.
 
 Don't interact with GitHub issues, PR, or discussions without me explicitly asking for it. 
