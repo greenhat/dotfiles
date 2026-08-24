@@ -162,6 +162,7 @@ export MANWIDTH=999
 alias rng='TERM=xterm-kitty ranger'
 alias tmux='tmux -u'
 alias vi='nvim'
+alias ls='ls --color=auto'
 
 # Set cursor style for tmux
 # CSI Ps SP q
