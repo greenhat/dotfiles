@@ -188,6 +188,15 @@ fixssh() {
   eval $(tmux show-environment -s | grep '^SSH_AUTH_SOCK')
 }
 
+# Refresh the forwarded X11 display from the current tmux session.
+_refresh_tmux_display() {
+  [[ -n ${TMUX:-} ]] || return
+  eval "$(tmux show-environment -s DISPLAY 2>/dev/null)"
+}
+
+autoload -Uz add-zsh-hook
+add-zsh-hook precmd _refresh_tmux_display
+
 eval "$(starship init zsh)"
 
 [ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
