@@ -9,14 +9,10 @@
 ## Testing. 
 
 IMPORTANT: After finishing the implementation (code changes) always build and
-test the workspace with `cargo make test-all` and fix the errors. 
-
-When running `cargo test` or `nextest` set `CARGO_TARGET_DIR` env var to the workspace's `target` folder.
-
-Use `UPDATE_EXPECT=1` env var when running the tests to update .wat, .hir, .masm expected files in tests.
-
-After you are finished run and fix clippy warnings with `cargo make clippy` and format the
-codebase with `cargo make format-rust`.
+test the workspace and fix the errors. 
+After you are finished:
+1. Run the workspace clippy tasks and fix clippy warnings.
+2. Format the codebase with the workspace task.
 
 ## Documentation
 
@@ -30,10 +26,6 @@ Add code comments to tricky the parts of the code.
 Commit only if I'm explicitly asking for it.
 Never commit `review.md` file. 
 Don't put in any co-authors.
-
-# Migration instructions on Miden SDK changes
-
-Any user-facing changes in the crates in the `sdk` folder should be analyzed and migration instruction should be provided if needed in sdk/sdk/MIGRATION.md.
 
 # Asking questions
 
