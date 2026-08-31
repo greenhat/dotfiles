@@ -24,8 +24,10 @@ Add code comments to tricky the parts of the code.
 # git commit rules
 
 Commit only if I'm explicitly asking for it.
+Never push or create a PR without my explicit ask. A stated intention ("I want to make a PR") is not an ask — wait until I say to push or to create it.
 Never commit `review.md` file. 
 Don't put in any co-authors.
+Never add a `Claude-Session` line or any other AI-attribution trailer to commit messages.
 
 # Asking questions
 
