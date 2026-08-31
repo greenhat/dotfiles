@@ -1,0 +1,17 @@
+[Unit]
+Description=Persistent Xpra seamless display :100
+Documentation=https://github.com/Xpra-org/xpra
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/xpra seamless :100 --daemon=no --systemd-run=no --sharing=yes --lock=no --bind=noabstract --auth=peercred --mdns=no --html=no --ssh-upgrade=no --audio=no --speaker=disabled --microphone=disabled --pulseaudio=no --webcam=no --printing=no --file-transfer=ask --open-files=no --open-url=no --notifications=no --dbus=no --dbus-control=no --start-new-commands=no --video-encoders=x264,vpx,jpeg,webp
+ExecStop=/usr/bin/xpra stop :100
+Restart=on-failure
+RestartSec=2
+KillSignal=SIGINT
+SuccessExitStatus=SIGINT 130
+TimeoutStopSec=15
+UMask=0077
+
+[Install]
+WantedBy=default.target

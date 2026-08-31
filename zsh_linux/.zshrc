@@ -184,18 +184,11 @@ bindkey "^X^E" edit-command-line
 
 source $HOME/.secrets
 
-fixssh() {
-  eval $(tmux show-environment -s | grep '^SSH_AUTH_SOCK')
-}
+# Use the persistent forwarded-agent broker in every shell.
+export SSH_AUTH_SOCK="$HOME/.ssh/ssh_auth_sock"
 
-# Refresh the forwarded X11 display from the current tmux session.
-_refresh_tmux_display() {
-  [[ -n ${TMUX:-} ]] || return
-  eval "$(tmux show-environment -s DISPLAY 2>/dev/null)"
-}
-
-autoload -Uz add-zsh-hook
-add-zsh-hook precmd _refresh_tmux_display
+# Use the persistent Xpra display in every shell.
+export DISPLAY=:100
 
 eval "$(starship init zsh)"
 
@@ -213,3 +206,7 @@ fi
 setopt IGNORE_EOF
 
 
+
+export WASMTIME_HOME="$HOME/.wasmtime"
+
+export PATH="$WASMTIME_HOME/bin:$PATH"
