@@ -15,13 +15,10 @@ When a task involves a design decision, keep the reasoning in a design.md file a
 
 ## Testing. 
 
-After I am finished:
+After the code changes are done:
 1. Run the workspace clippy tasks and fix clippy warnings.
 2. Format the codebase with the workspace task.
-
-IMPORTANT: After finishing the implementation (code changes) always make sure that all tests are ran and fix any errors. 
-In the compiler repo rely on CI because the full test suite takes very long and with other agents working on this machine it might take A LOT of time.
-Besides the compiler repo run the test suite locally.
+3. Run the tests and fix any failures. In the compiler repo rely on CI: the full suite takes very long, and with other agents on this machine it takes much longer. In every other repo run the suite locally.
 
 There are other agents working in their git worktrees. Be carefull with `pgrep`, `pkill` and kill only the processes I launched.
 
