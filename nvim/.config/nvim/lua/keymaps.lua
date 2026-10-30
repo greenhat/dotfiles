@@ -78,12 +78,17 @@ map({ 'i' }, '<M-BS>', '<C-w>', { desc = 'delete word backward' })
 -- map("n", "<M-k>", "<C-w>k", { desc = "Go to Upper Window" })
 -- map("n", "<M-l>", "<C-w>l", { desc = "Go to Right Window" })
 
-map(
-  'n',
-  '<Leader>xc',
-  ":call setreg('+', expand('%:.') .. ':' .. line('.'))<CR>",
-  { desc = 'Copy the current file path' }
-)
+map('n', '<Leader>xc', function()
+  local text = vim.fn.expand '%:.' .. ':' .. vim.fn.line '.'
+  -- smartyank has no API for arbitrary text; it acts only on real `y` yanks
+  -- (TextYankPost with v:operator == 'y'), so yank the text from a scratch buffer.
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, { text })
+  vim.api.nvim_buf_call(buf, function()
+    vim.cmd 'normal! 0y$'
+  end)
+  vim.api.nvim_buf_delete(buf, { force = true })
+end, { desc = 'Copy the current file path' })
 
 map('n', '<Leader>qq', '<cmd>qa<cr><esc>', { desc = 'Quit' })
 
