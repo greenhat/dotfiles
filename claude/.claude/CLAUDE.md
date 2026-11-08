@@ -25,16 +25,17 @@ There are other agents working in their git worktrees. Be carefull with `pgrep`,
 ## Documentation
 
 Always document modules, functions and types. 
-Don't explain the implementation.
-Add code comments to tricky the parts of the code.
+Don't explain the implementation in details (high level is fine). The code (with comments) should explain it.
+Add code comments to tricky parts of the code.
 Don't update any CHANGELOG.md files, they will be generated from the commit messages during the release.
+Avoid using tables in Markdown.
 
 # git commit rules
 
 Commit as I go.
 Never commit `review.md` file and my Markdown files in the root of the repo.
-Don't put in any co-authors.
-Never add a `Claude-Session` line or any other AI-attribution trailer to commit messages.
+I am always the commit author. End the commit message with a `Co-Authored-By: Claude <model> <noreply@anthropic.com>` trailer naming the model that did the work; no other co-authors.
+Never add a `Claude-Session` line or any other link to a session in commit messages.
 
 # Asking questions
 
@@ -45,21 +46,21 @@ plain-text question waits indefinitely.
 
 # Delegating
 
-With the goal to preserve tokens aggresively offload any exploration, coding and debugging tasks that does not require my (Fable) level of intelligence to Opus sub-agent.
+With the goal to preserve tokens aggresively offload any exploration, coding and debugging tasks that does not require high level of intelligence to Opus sub-agent.
 
 Delegate to Opus by default:
 - Codebase exploration and API surveys — "how does X work", "where is Y used", cross-repo greps.
 - Mechanical coding — test fixtures, wrapper functions, doc pages, README updates, applying a settled pattern across files, churn from a signature change.
 - Compile-fix-recompile debugging loops and test-suite triage.
 
-Keep inline (Fable):
+Keep inline:
 - Design decisions and their trade-offs, ABI/protocol contracts, unsafe code and its safety arguments, security-sensitive validation logic, and anything where a wrong first attempt is expensive to notice.
 
 The working pattern for mixed tasks: I decide the design inline, write a precise spec with file paths and acceptance criteria, hand it to the subagent, and review what comes back. 
 
 ## Communication
 
-Don't interact with GitHub issues, PR, or discussions without me explicitly asking for it. 
+Don't interact with GitHub issues, PR, or discussions without the user explicitly asking for it. 
 
 ## Misc
 
