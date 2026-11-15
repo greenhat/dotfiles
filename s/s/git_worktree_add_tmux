@@ -1,102 +1,242 @@
 #!/usr/bin/env bash
+# git_worktree_add_tmux: create (or reuse) a git worktree for a branch and open
+# it in a new tmux window of the current tmux session.
+#
+# A new branch starts from the base branch. The base branch is the default
+# branch of the repository (main, next, ...) unless --base names another one.
+# Before the branch is created, the script fetches the remote and fast-forwards
+# the local base branch, so the new branch starts from fresh code.
+#
+# With --claude the window runs a Claude Code session instead of a shell. The
+# script renames that session to NAME and enables Remote Control in it.
+#
+# On success the script prints key=value lines: branch=, worktree=, base=
+# (only when it created the branch), window=, pane=, and with --claude also
+# name= and url=.
+#
+# Exit codes: 0 success, 1 the Claude session did not reach the expected
+# state (the window stays open), 2 wrong usage or wrong environment, 127 a
+# required program is missing.
 set -euo pipefail
 
+# Print the help text.
 usage() {
   cat <<'EOF'
-Usage: git-wt-tmux [NAME]
+Usage: git_worktree_add_tmux [OPTIONS] [NAME]
 
-Creates (or reuses) a git worktree for branch NAME, opens a new tmux window in
-the current session named NAME, and starts it in that worktree directory with
-CARGO_TARGET_DIR set to its target subdirectory.
+Creates (or reuses) a git worktree for branch NAME and opens a new tmux window
+named NAME in the current tmux session, started in the worktree directory.
+
+If branch NAME exists locally or on a remote, the worktree checks it out.
+If not, the script creates it from the base branch. It fetches the remote and
+fast-forwards the local base branch first.
+
+Options:
+  -b, --base BRANCH  Base branch for a new branch. Default: the default branch
+                     of the repository (the branch that origin/HEAD points to).
+  -c, --claude       Start Claude Code in the new window, rename the session
+                     to NAME, and enable Remote Control. NAME must then use
+                     only letters, digits, '.', '_' and '-'.
+  -d, --detach       Do not switch to the new window.
+  -h, --help         Show this help.
 
 Directory:
-  - Defaults to the parent of your current directory: ../<NAME>
-  - Override base dir with WT_BASE=/path
+  - Defaults to a sibling of the current worktree: <repo root>/../<NAME>
+  - Override the parent directory with WT_BASE=/path
 
 Examples:
-  git-wt-tmux feature/foo
-  WT_BASE=~/src/wt git-wt-tmux fix-123
+  git_worktree_add_tmux feature/foo
+  git_worktree_add_tmux --base next fix-123
+  git_worktree_add_tmux --claude --detach fix-123
+  WT_BASE=~/src/wt git_worktree_add_tmux fix-123
 EOF
 }
 
-if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-  usage
-  exit 0
-fi
+# Print an error message and stop with exit code 2.
+die() {
+  echo "Error: $1" >&2
+  exit 2
+}
 
-name="${1:-}"
-if [[ -z "$name" ]]; then
+name=""
+base=""
+start_claude=0
+detach=0
+
+while (( $# > 0 )); do
+  case "$1" in
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    -b|--base)
+      [[ $# -ge 2 ]] || die "$1 needs a branch name"
+      base="$2"
+      shift 2
+      ;;
+    --base=*)
+      base="${1#--base=}"
+      shift
+      ;;
+    -c|--claude)
+      start_claude=1
+      shift
+      ;;
+    -d|--detach)
+      detach=1
+      shift
+      ;;
+    -*)
+      usage >&2
+      die "unknown option: $1"
+      ;;
+    *)
+      [[ -z "$name" ]] || die "more than one NAME: $name, $1"
+      name="$1"
+      shift
+      ;;
+  esac
+done
+
+if [[ -z "$name" && -t 0 ]]; then
   read -r -p "Worktree/branch name: " name
 fi
 
 if [[ -z "$name" ]]; then
-  echo "Error: missing NAME" >&2
   usage >&2
-  exit 2
+  die "missing NAME"
 fi
 
 if [[ -z "${TMUX:-}" ]]; then
-  echo "Error: not inside tmux (TMUX is not set)" >&2
-  exit 2
+  die "not inside tmux (TMUX is not set)"
 fi
 
 command -v git >/dev/null || { echo "Error: git not found in PATH" >&2; exit 127; }
 command -v tmux >/dev/null || { echo "Error: tmux not found in PATH" >&2; exit 127; }
-
-repo_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-if [[ -z "$repo_root" ]]; then
-  echo "Error: not inside a git repository" >&2
-  exit 2
+if (( start_claude )); then
+  command -v claude >/dev/null || { echo "Error: claude not found in PATH" >&2; exit 127; }
+  # The name is also the Claude session name, which other sessions use as an
+  # address. Keep it to characters that are safe there and in tmux targets.
+  [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] ||
+    die "with --claude the name must use only letters, digits, '.', '_' and '-': $name"
 fi
 
-git -C "$repo_root" check-ref-format --branch "$name" >/dev/null 2>&1 || {
-  echo "Error: invalid branch name: $name" >&2
-  exit 2
+repo_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+[[ -n "$repo_root" ]] || die "not inside a git repository"
+
+git -C "$repo_root" check-ref-format --branch "$name" >/dev/null 2>&1 ||
+  die "invalid branch name: $name"
+
+# Run git in the repository.
+g() {
+  git -C "$repo_root" "$@"
 }
 
-existing_worktree="$(
-  git -C "$repo_root" worktree list --porcelain |
-    awk -v ref="refs/heads/$name" '
+# Print the worktree path where local branch $1 is checked out, if any.
+worktree_of_branch() {
+  g worktree list --porcelain |
+    awk -v ref="refs/heads/$1" '
       $1=="worktree"{path=substr($0,10)}
       $1=="branch" && $2==ref{print path; exit}
     '
-)"
+}
 
 # Prints remote-tracking branches that exactly match the requested branch name.
 remote_branches_for_name() {
   local remote
 
-  git -C "$repo_root" remote | while IFS= read -r remote; do
-    if git -C "$repo_root" show-ref --verify --quiet "refs/remotes/$remote/$name"; then
+  g remote | while IFS= read -r remote; do
+    if g show-ref --verify --quiet "refs/remotes/$remote/$name"; then
       printf '%s/%s\n' "$remote" "$name"
     fi
   done
 }
 
+# Print the remote that holds the base branch: checkout.defaultRemote, then
+# origin, then the only remote. Print nothing if the choice is not clear.
+base_remote() {
+  local remote remotes
+  remote="$(g config --get checkout.defaultRemote || true)"
+  remotes="$(g remote)"
+  if [[ -n "$remote" ]] && grep -qxF "$remote" <<<"$remotes"; then
+    printf '%s\n' "$remote"
+  elif grep -qx origin <<<"$remotes"; then
+    echo origin
+  elif [[ -n "$remotes" && "$(wc -l <<<"$remotes")" -eq 1 ]]; then
+    printf '%s\n' "$remotes"
+  fi
+}
+
+# Print the default branch of the repository. $1 is the remote, or empty.
+# With a remote this is the branch that <remote>/HEAD points to. Without a
+# remote it is the first existing local branch of: init.defaultBranch, main,
+# master.
+default_base_branch() {
+  local remote="$1" head candidate
+  if [[ -n "$remote" ]]; then
+    head="$(g symbolic-ref --quiet --short "refs/remotes/$remote/HEAD" 2>/dev/null || true)"
+    if [[ -z "$head" ]]; then
+      # <remote>/HEAD is not recorded locally. Ask the remote for it.
+      g remote set-head "$remote" --auto >/dev/null 2>&1 || true
+      head="$(g symbolic-ref --quiet --short "refs/remotes/$remote/HEAD" 2>/dev/null || true)"
+    fi
+    if [[ -n "$head" ]]; then
+      printf '%s\n' "${head#"$remote"/}"
+      return 0
+    fi
+  fi
+  for candidate in "$(g config --get init.defaultBranch || true)" main master; do
+    if [[ -n "$candidate" ]] && g show-ref --verify --quiet "refs/heads/$candidate"; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Fast-forward local branch $2 to $1/$2. Never rewrites or merges: if the
+# local branch has its own commits, or its worktree blocks the update, the
+# branch stays as it is and the script prints a warning.
+refresh_local_base() {
+  local remote="$1" branch="$2" checked_out
+  g show-ref --verify --quiet "refs/heads/$branch" || return 0
+  g show-ref --verify --quiet "refs/remotes/$remote/$branch" || return 0
+  if g merge-base --is-ancestor "refs/remotes/$remote/$branch" "refs/heads/$branch"; then
+    return 0 # Already contains the remote branch.
+  fi
+  checked_out="$(worktree_of_branch "$branch")"
+  if [[ -n "$checked_out" ]]; then
+    # The branch is checked out, so its files must move with it.
+    git -C "$checked_out" merge --ff-only --quiet "refs/remotes/$remote/$branch" >/dev/null 2>&1 ||
+      echo "Warning: could not fast-forward local $branch in $checked_out" >&2
+  else
+    g fetch --quiet . "refs/remotes/$remote/$branch:refs/heads/$branch" >/dev/null 2>&1 ||
+      echo "Warning: could not fast-forward local $branch (it has diverged from $remote/$branch)" >&2
+  fi
+}
+
 dir_name="${name//\//-}"
 
-cwd_parent="$(cd .. && pwd -P)"
-base_dir="${WT_BASE:-$cwd_parent}"
+base_dir="${WT_BASE:-$(dirname "$repo_root")}"
 if [[ -n "${WT_BASE:-}" ]]; then
   mkdir -p "$base_dir"
   base_dir="$(cd "$base_dir" && pwd -P)"
 fi
 
 worktree_dir="$base_dir/$dir_name"
+existing_worktree="$(worktree_of_branch "$name")"
+used_base=""
 
 if [[ -n "$existing_worktree" ]]; then
   worktree_dir="$existing_worktree"
 else
-  if [[ -e "$worktree_dir" ]]; then
-    echo "Error: worktree path already exists: $worktree_dir" >&2
-    exit 2
-  fi
+  [[ ! -e "$worktree_dir" ]] || die "worktree path already exists: $worktree_dir"
 
-  if git -C "$repo_root" show-ref --verify --quiet "refs/heads/$name"; then
-    git -C "$repo_root" worktree add "$worktree_dir" "$name" >/dev/null
+  if g show-ref --verify --quiet "refs/heads/$name"; then
+    g worktree add "$worktree_dir" "$name" >/dev/null
   else
-    if ! git -C "$repo_root" fetch --all --prune --quiet; then
-      echo "Warning: fetch failed; remote-only branches may not be discovered" >&2
+    if [[ -n "$(g remote)" ]] && ! g fetch --all --prune --quiet; then
+      echo "Warning: fetch failed; remote branches may be stale or not discovered" >&2
     fi
 
     remote_branches=()
@@ -112,7 +252,7 @@ else
         remote_branch="${remote_branches[0]}"
         ;;
       *)
-        default_remote="$(git -C "$repo_root" config --get checkout.defaultRemote || true)"
+        default_remote="$(g config --get checkout.defaultRemote || true)"
         if [[ -n "$default_remote" ]]; then
           for branch in "${remote_branches[@]}"; do
             if [[ "$branch" == "$default_remote/$name" ]]; then
@@ -132,22 +272,121 @@ else
         fi
 
         if [[ -z "$remote_branch" ]]; then
-          printf 'Error: branch exists on multiple remotes: %s\n' "${remote_branches[*]}" >&2
-          exit 2
+          die "branch exists on multiple remotes: ${remote_branches[*]}"
         fi
         ;;
     esac
 
     if [[ -n "$remote_branch" ]]; then
-      git -C "$repo_root" worktree add --track -b "$name" "$worktree_dir" "$remote_branch" >/dev/null
+      g worktree add --track -b "$name" "$worktree_dir" "$remote_branch" >/dev/null
     else
-      git -C "$repo_root" worktree add -b "$name" "$worktree_dir" >/dev/null
+      # A new branch. Find the base branch, refresh it, and start from it.
+      remote="$(base_remote)"
+      if [[ -z "$base" ]]; then
+        base="$(default_base_branch "$remote")" ||
+          die "cannot find the default branch of the repository; use --base BRANCH"
+      fi
+      if [[ -n "$remote" ]]; then
+        refresh_local_base "$remote" "$base"
+      fi
+
+      # Start from the local base branch when it contains the remote one
+      # (equal, or ahead with local commits). Otherwise the remote branch is
+      # the fresh one.
+      remote_ref="refs/remotes/$remote/$base"
+      local_ref="refs/heads/$base"
+      if [[ -n "$remote" ]] && g show-ref --verify --quiet "$remote_ref"; then
+        if g show-ref --verify --quiet "$local_ref" &&
+          g merge-base --is-ancestor "$remote_ref" "$local_ref"; then
+          start_point="$base"
+        else
+          start_point="$remote/$base"
+        fi
+      elif g show-ref --verify --quiet "$local_ref"; then
+        start_point="$base"
+      else
+        die "base branch not found: $base"
+      fi
+
+      # --no-track: the new branch must not get the base branch as upstream.
+      g worktree add --no-track -b "$name" "$worktree_dir" "$start_point" >/dev/null
+      used_base="$start_point"
     fi
   fi
 fi
 
-cargo_target_dir="$worktree_dir/target"
-mkdir -p "$cargo_target_dir"
+if [[ -n "$base" && -z "$used_base" ]]; then
+  echo "Warning: branch $name already exists; --base $base was not used" >&2
+fi
 
-window_id="$(tmux new-window -P -F '#{window_id}' -n "$name" -c "$worktree_dir" -e "CARGO_TARGET_DIR=$cargo_target_dir")"
-tmux select-window -t "$window_id" >/dev/null
+echo "branch=$name"
+echo "worktree=$worktree_dir"
+if [[ -n "$used_base" ]]; then
+  echo "base=$used_base ($(g rev-parse --short "$used_base"))"
+fi
+
+window_args=(-d -P -F '#{window_id} #{pane_id}' -n "$name" -c "$worktree_dir")
+if (( start_claude )); then
+  window_args+=(claude)
+fi
+read -r window_id pane < <(tmux new-window "${window_args[@]}")
+
+echo "window=$window_id"
+echo "pane=$pane"
+
+if (( ! detach )); then
+  tmux select-window -t "$window_id" >/dev/null
+fi
+
+(( start_claude )) || exit 0
+
+# Print the visible text of the new pane, with wrapped lines joined.
+screen() {
+  tmux capture-pane -p -J -S -200 -t "$pane" 2>/dev/null
+}
+
+# Stop with exit code 1 and show the pane, so that the caller can see why.
+fail() {
+  echo "Error: $1" >&2
+  echo "The window stays open: window=$window_id pane=$pane" >&2
+  echo "--- content of the new pane ---" >&2
+  screen | grep -v '^[[:space:]]*$' | tail -30 >&2 || true
+  exit 1
+}
+
+# Wait until the pane text matches the extended regular expression $1.
+# $2 is the timeout in seconds. Returns 1 on timeout or if the pane is gone.
+wait_for() {
+  local pattern="$1" tries=$(( $2 * 2 ))
+  while (( tries-- > 0 )); do
+    tmux list-panes -a -F '#{pane_id}' | grep -qx "$pane" || return 1
+    if screen | grep -qE "$pattern"; then
+      return 0
+    fi
+    sleep 0.5
+  done
+  return 1
+}
+
+# Type a slash command into the new session. The pause before Enter gives
+# the command menu time to open, otherwise Enter can arrive too early.
+send_command() {
+  tmux send-keys -t "$pane" -l "$1"
+  sleep 1
+  tmux send-keys -t "$pane" Enter
+}
+
+# The input prompt starts a line with "❯". A dialog (folder trust, login)
+# shows its selector with leading spaces, so it does not match.
+wait_for '^❯' 45 || fail "the new session did not show its input prompt"
+
+send_command "/rename $name"
+wait_for "Session renamed to: $name" 20 || fail "the session was not renamed"
+
+send_command "/rc"
+wait_for 'claude\.ai/code/session_[A-Za-z0-9]+' 30 || fail "Remote Control did not start"
+
+url=$(screen | grep -oE 'https://claude\.ai/code/session_[A-Za-z0-9]+' | tail -1)
+
+echo "name=$name"
+echo "url=$url"
