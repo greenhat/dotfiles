@@ -10,9 +10,15 @@
 # With --claude the window runs a Claude Code session instead of a shell. The
 # script renames that session to NAME and enables Remote Control in it.
 #
+# With --handoff FILE the script copies FILE to handoff.md at the root of the
+# worktree. With --claude it then tells the new session to read that file and
+# do the task. handoff.md is a local note, and the script refuses to create it
+# if git does not ignore it.
+#
 # On success the script prints key=value lines: branch=, worktree=, base=
-# (only when it created the branch), window=, pane=, and with --claude also
-# name= and url=.
+# (only when it created the branch), handoff= (only with --handoff), window=,
+# pane=, with --claude also name=, and with both --claude and --handoff also
+# task=started.
 #
 # Exit codes: 0 success, 1 the Claude session did not reach the expected
 # state (the window stays open), 2 wrong usage or wrong environment, 127 a
@@ -38,6 +44,10 @@ Options:
                      to NAME, and enable Remote Control. NAME must then use
                      only letters, digits, '.', '_' and '-'.
   -d, --detach       Do not switch to the new window.
+  -H, --handoff FILE Copy FILE to handoff.md at the root of the worktree. With
+                     --claude, tell the new session to read it and do the task
+                     that it describes. Fails if the worktree already has a
+                     handoff.md, or if git does not ignore handoff.md.
   -h, --help         Show this help.
 
 Directory:
@@ -48,6 +58,7 @@ Examples:
   git_worktree_add_tmux feature/foo
   git_worktree_add_tmux --base next fix-123
   git_worktree_add_tmux --claude --detach fix-123
+  git_worktree_add_tmux --claude --handoff /tmp/brief.md fix-123
   WT_BASE=~/src/wt git_worktree_add_tmux fix-123
 EOF
 }
@@ -60,6 +71,7 @@ die() {
 
 name=""
 base=""
+handoff_src=""
 start_claude=0
 detach=0
 
@@ -86,6 +98,15 @@ while (( $# > 0 )); do
       detach=1
       shift
       ;;
+    -H|--handoff)
+      [[ $# -ge 2 ]] || die "$1 needs a file"
+      handoff_src="$2"
+      shift 2
+      ;;
+    --handoff=*)
+      handoff_src="${1#--handoff=}"
+      shift
+      ;;
     -*)
       usage >&2
       die "unknown option: $1"
@@ -109,6 +130,10 @@ fi
 
 if [[ -z "${TMUX:-}" ]]; then
   die "not inside tmux (TMUX is not set)"
+fi
+
+if [[ -n "$handoff_src" && ! -s "$handoff_src" ]]; then
+  die "handoff file does not exist or is empty: $handoff_src"
 fi
 
 command -v git >/dev/null || { echo "Error: git not found in PATH" >&2; exit 127; }
@@ -325,6 +350,21 @@ if [[ -n "$used_base" ]]; then
   echo "base=$used_base ($(g rev-parse --short "$used_base"))"
 fi
 
+# Put the handoff note into the worktree before the session starts, so that
+# the note is in place even if the session start fails.
+handoff_dst=""
+if [[ -n "$handoff_src" ]]; then
+  handoff_dst="$worktree_dir/handoff.md"
+  [[ ! -e "$handoff_dst" ]] ||
+    die "the worktree already has a handoff note: $handoff_dst (no window was opened)"
+  # The note must never reach a commit. Do not create it as a file that
+  # `git add` would pick up.
+  git -C "$worktree_dir" check-ignore -q handoff.md ||
+    die "git does not ignore handoff.md in $worktree_dir; add /handoff.md to the global gitignore (no window was opened)"
+  cp -- "$handoff_src" "$handoff_dst"
+  echo "handoff=$handoff_dst"
+fi
+
 window_args=(-d -P -F '#{window_id} #{pane_id}' -n "$name" -c "$worktree_dir")
 if (( start_claude )); then
   window_args+=(claude)
@@ -384,9 +424,15 @@ send_command "/rename $name"
 wait_for "Session renamed to: $name" 20 || fail "the session was not renamed"
 
 send_command "/rc"
-wait_for 'claude\.ai/code/session_[A-Za-z0-9]+' 30 || fail "Remote Control did not start"
-
-url=$(screen | grep -oE 'https://claude\.ai/code/session_[A-Za-z0-9]+' | tail -1)
+# Do not wait for the link: a narrow pane breaks it across lines.
+wait_for 'remote-control is active' 30 || fail "Remote Control did not start"
 
 echo "name=$name"
-echo "url=$url"
+
+if [[ -n "$handoff_dst" ]]; then
+  # Start the task. This is a normal prompt, typed into the session that
+  # this script started.
+  sleep 1
+  send_command "Read $handoff_dst and do the task that it describes."
+  echo "task=started"
+fi
