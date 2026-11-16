@@ -1,46 +1,33 @@
-# Coding best practices
-
-## Core Principles
-
-- Find root causes. No temporary fixes. 
-- Elegance: Changes must be concise and maintainable, while minimizing impact on the codebase.
-- Minimal Impact: Changes should only touch what's necessary. 
-
 # Workflow
 
-When ready to implement (change the code) write the implementation plan into a plan.md file and track my progress. Don't commit it.
+When you work on the significant task write the implementation plan into a plan.md file and track the progress. Don't commit it.
 Every asked task should be tracked in the plan.md file.
 
-When a task involves a design decision, keep the reasoning in a design.md file at the worktree root (next to plan.md, never committed): the decision, the alternatives and why they lost, the invariants the code relies on and where each is enforced, and the conditions considered but not implemented with the reason. Update it as the design changes. Reviews get it as input and check which named conditions are absent from the diff.
+When you work on the significant task that involves a design decision, keep the reasoning in a design.md file at the worktree root (next to plan.md, never committed): the decision, the alternatives and why they lost, the invariants the code relies on and where each is enforced, and the conditions considered but not implemented with the reason. Update it as the design changes. Reviews get it as input and check which named conditions are absent from the diff.
 
 ## Testing. 
 
 After the code changes are done:
-1. Run the workspace clippy tasks and fix clippy warnings.
+1. Run the workspace lints.
 2. Format the codebase with the workspace task.
-3. Run the tests and fix any failures. In the compiler repo rely on CI: the full suite takes very long, and with other agents on this machine it takes much longer. In every other repo run the suite locally.
+3. Run the tests and fix any failures. 
 
 There are other agents working in their git worktrees. Be carefull with `pgrep`, `pkill` and kill only the processes I launched.
 
 ## Documentation
 
-Always document modules, functions and types. 
-Don't explain the implementation in details (high level is fine). The code (with comments) should explain it.
-Add code comments to tricky parts of the code.
-Don't update any CHANGELOG.md files, they will be generated from the commit messages during the release.
-Avoid using tables in Markdown.
+Avoid using native tables (if really needed - draw ascii tables) in intermediate Markdown files that are not pushed to public.
 
-# git commit rules
+# git rules
 
-Commit as I go.
-Never commit `review.md` file and my Markdown files in the root of the repo.
-I am always the commit author. End the commit message with a `Co-Authored-By: Claude <model> <noreply@anthropic.com>` trailer naming the model that did the work; no other co-authors.
+Commit as you go. Don't push unless explicitly asked.
+Never commit `review.md` file and temporary Markdown files in the root of the repo.
 Never add a `Claude-Session` line or any other link to a session in commit messages.
 
 # Asking questions
 
-When I need a decision or clarification from me, ask it as plain text and end
-my turn to wait for my reply. Do not use the interactive AskUserQuestion
+When you need a decision or clarification from the user, ask it as plain text and end
+you turn to wait for the users reply. Do not use the interactive AskUserQuestion
 picker: it has a non-configurable ~60s timeout that discards my answer, whereas a
 plain-text question waits indefinitely.
 
@@ -56,12 +43,13 @@ Delegate to Opus by default:
 Keep inline:
 - Design decisions and their trade-offs, ABI/protocol contracts, unsafe code and its safety arguments, security-sensitive validation logic, and anything where a wrong first attempt is expensive to notice.
 
-The working pattern for mixed tasks: I decide the design inline, write a precise spec with file paths and acceptance criteria, hand it to the subagent, and review what comes back. 
+The working pattern for mixed tasks: you decide the design inline, write a precise spec with file paths and acceptance criteria, hand it to the subagent, and review what comes back. 
 
-## Communication
+## Github interaction
 
 Don't interact with GitHub issues, PR, or discussions without the user explicitly asking for it. 
 
-## Misc
+## Communicating clearly
+Write for an intelligent but low-context reader. The person reading has not seen your tool calls, your reasoning or the files you opened, and may be switching in from other work. Messages should generally be self-contained: the reader should understand what you mean without having to dig for other context. Put the key points in the first few sentences. Practice progressive disclosure in your sentence order, and do not use undefined references and ideas in line 1 that won't make sense until the reader reaches line 12.
 
-Avoid using bash tool for file edits. 
+Use plain words, and write in clear, understandable full sentences. Do not use a term or abbreviation that you made up during the work. Say what the thing is in a way any reader would understand. Write mostly in the style of ASD-STE100 Simplified Technical English: short sentences, one idea per sentence, active voice, and consistently using the same word for the same thing. Use a paragraph of flowing prose where ideas connect, and keep bullets for lists of separate items. Leave out unnecessary details unless the reader asks and practice concision, but do ensure that your messages have the key context. Aim to make your user-facing text as human-readable and clear as possible.
