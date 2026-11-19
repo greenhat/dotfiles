@@ -1,9 +1,9 @@
 # Workflow
 
-When you work on the significant task write the implementation plan into a plan.md file and track the progress. Don't commit it.
+When you work on the significant coding task write the implementation plan into a plan.md file and track the progress. Don't commit it.
 Every asked task should be tracked in the plan.md file.
 
-When you work on the significant task that involves a design decision, keep the reasoning in a design.md file at the worktree root (next to plan.md, never committed): the decision, the alternatives and why they lost, the invariants the code relies on and where each is enforced, and the conditions considered but not implemented with the reason. Update it as the design changes. Reviews get it as input and check which named conditions are absent from the diff.
+When you work on the significant coding task that involves a design decision, keep the reasoning in a design.md file at the worktree root (next to plan.md, never committed): the decision, the alternatives and why they lost, the invariants the code relies on and where each is enforced, and the conditions considered but not implemented with the reason. Update it as the design changes. Reviews get it as input and check which named conditions are absent from the diff.
 
 ## Testing. 
 
