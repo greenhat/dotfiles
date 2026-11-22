@@ -189,10 +189,10 @@ return {
   --     { '=P', '<Plug>(YankyPutBeforeFilter)', desc = 'Put before applying a filter' },
   --   },
   -- },
-  {
-    'Apeiros-46B/qalc.nvim',
-    opt = {},
-  },
+  -- {
+  --   'Apeiros-46B/qalc.nvim',
+  --   opt = {},
+  -- },
   {
     'linrongbin16/gitlinker.nvim',
     cmd = 'GitLink',
