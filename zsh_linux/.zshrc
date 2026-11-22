@@ -210,3 +210,7 @@ setopt IGNORE_EOF
 export WASMTIME_HOME="$HOME/.wasmtime"
 
 export PATH="$WASMTIME_HOME/bin:$PATH"
+
+
+# Added by Antigravity CLI installer
+export PATH="/home/green/.local/bin:$PATH"
