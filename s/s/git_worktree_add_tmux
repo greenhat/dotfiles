@@ -10,15 +10,14 @@
 # With --claude the window runs a Claude Code session instead of a shell. The
 # script renames that session to NAME and enables Remote Control in it.
 #
-# With --handoff FILE the script copies FILE to handoff.md at the root of the
-# worktree. With --claude it then tells the new session to read that file and
-# do the task. handoff.md is a local note, and the script refuses to create it
-# if git does not ignore it.
+# With --claude --handoff the script reads a handoff note from standard input
+# and pastes it into the new session as its first prompt. The note goes
+# through a tmux paste buffer, which lives in the memory of the tmux server.
+# The script writes no file for it.
 #
 # On success the script prints key=value lines: branch=, worktree=, base=
-# (only when it created the branch), handoff= (only with --handoff), window=,
-# pane=, with --claude also name=, and with both --claude and --handoff also
-# task=started.
+# (only when it created the branch), window=, pane=, with --claude also name=,
+# and with --handoff also task=started.
 #
 # Exit codes: 0 success, 1 the Claude session did not reach the expected
 # state (the window stays open), 2 wrong usage or wrong environment, 127 a
@@ -44,10 +43,10 @@ Options:
                      to NAME, and enable Remote Control. NAME must then use
                      only letters, digits, '.', '_' and '-'.
   -d, --detach       Do not switch to the new window.
-  -H, --handoff FILE Copy FILE to handoff.md at the root of the worktree. With
-                     --claude, tell the new session to read it and do the task
-                     that it describes. Fails if the worktree already has a
-                     handoff.md, or if git does not ignore handoff.md.
+  -H, --handoff      Read a handoff note from standard input and paste it
+                     into the new Claude session as its first prompt, so
+                     that the session starts on the task. Needs --claude.
+                     The script writes no file for the note.
   -h, --help         Show this help.
 
 Directory:
@@ -58,7 +57,7 @@ Examples:
   git_worktree_add_tmux feature/foo
   git_worktree_add_tmux --base next fix-123
   git_worktree_add_tmux --claude --detach fix-123
-  git_worktree_add_tmux --claude --handoff /tmp/brief.md fix-123
+  git_worktree_add_tmux --claude --handoff fix-123 <<<"Fix the bug in ..."
   WT_BASE=~/src/wt git_worktree_add_tmux fix-123
 EOF
 }
@@ -71,7 +70,8 @@ die() {
 
 name=""
 base=""
-handoff_src=""
+handoff=0
+handoff_note=""
 start_claude=0
 detach=0
 
@@ -99,12 +99,7 @@ while (( $# > 0 )); do
       shift
       ;;
     -H|--handoff)
-      [[ $# -ge 2 ]] || die "$1 needs a file"
-      handoff_src="$2"
-      shift 2
-      ;;
-    --handoff=*)
-      handoff_src="${1#--handoff=}"
+      handoff=1
       shift
       ;;
     -*)
@@ -132,8 +127,14 @@ if [[ -z "${TMUX:-}" ]]; then
   die "not inside tmux (TMUX is not set)"
 fi
 
-if [[ -n "$handoff_src" && ! -s "$handoff_src" ]]; then
-  die "handoff file does not exist or is empty: $handoff_src"
+if (( handoff )); then
+  (( start_claude )) || die "--handoff needs --claude"
+  [[ ! -t 0 ]] || die "--handoff reads the note from standard input"
+  # Read the note before the script creates anything, so that an empty note
+  # stops it early. $(...) drops the newlines at the end.
+  handoff_note=$(cat)
+  [[ -n "${handoff_note//[[:space:]]/}" ]] ||
+    die "the handoff note on standard input is empty"
 fi
 
 command -v git >/dev/null || { echo "Error: git not found in PATH" >&2; exit 127; }
@@ -350,21 +351,6 @@ if [[ -n "$used_base" ]]; then
   echo "base=$used_base ($(g rev-parse --short "$used_base"))"
 fi
 
-# Put the handoff note into the worktree before the session starts, so that
-# the note is in place even if the session start fails.
-handoff_dst=""
-if [[ -n "$handoff_src" ]]; then
-  handoff_dst="$worktree_dir/handoff.md"
-  [[ ! -e "$handoff_dst" ]] ||
-    die "the worktree already has a handoff note: $handoff_dst (no window was opened)"
-  # The note must never reach a commit. Do not create it as a file that
-  # `git add` would pick up.
-  git -C "$worktree_dir" check-ignore -q handoff.md ||
-    die "git does not ignore handoff.md in $worktree_dir; add /handoff.md to the global gitignore (no window was opened)"
-  cp -- "$handoff_src" "$handoff_dst"
-  echo "handoff=$handoff_dst"
-fi
-
 window_args=(-d -P -F '#{window_id} #{pane_id}' -n "$name" -c "$worktree_dir")
 if (( start_claude )); then
   window_args+=(claude)
@@ -429,10 +415,18 @@ wait_for 'remote-control is active' 30 || fail "Remote Control did not start"
 
 echo "name=$name"
 
-if [[ -n "$handoff_dst" ]]; then
-  # Start the task. This is a normal prompt, typed into the session that
-  # this script started.
+if (( handoff )); then
+  # Start the task. Type one line of instruction, then paste the note after
+  # it, so that both arrive as one prompt. -p makes a bracketed paste, so the
+  # new session takes the newlines in the note as text and not as Enter. -r
+  # keeps them as newlines. -d deletes the buffer after the paste. The buffer
+  # name has the pane id, so two runs at the same time do not share a buffer.
+  buffer="worktree-handoff-${pane#%}"
   sleep 1
-  send_command "Read $handoff_dst and do the task that it describes."
+  tmux send-keys -t "$pane" -l "Do the task that this handoff note describes: "
+  printf '%s\n' "$handoff_note" | tmux load-buffer -b "$buffer" -
+  tmux paste-buffer -p -r -d -b "$buffer" -t "$pane"
+  sleep 1
+  tmux send-keys -t "$pane" Enter
   echo "task=started"
 fi
