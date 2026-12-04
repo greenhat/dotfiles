@@ -36,3 +36,10 @@ Use plain words, and write in clear, understandable full sentences. Do not use a
 ## Project memory use
 
 Don't write anything to your project memory. Usually, such information should either go in CLAUDE.md file or skills. Figure out which. Then figure out on what level: global or in the current repository.Keep in mind that there could be CLAUDE.md files inside the folders in the repository. Then ask the user where to put the information.
+
+## github issues and PR links
+
+- When you name a pull request or an issue in a message to the user, write
+  its full GitHub URL (`https://github.com/<owner>/<repo>/pull/<number>` or
+  `.../issues/<number>`), not only the number (`#123`). The user can then
+  open it with one click.
