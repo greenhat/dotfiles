@@ -8,7 +8,8 @@
 # the local base branch, so the new branch starts from fresh code.
 #
 # With --claude the window runs a Claude Code session instead of a shell. The
-# script renames that session to NAME and enables Remote Control in it.
+# script renames that session to NAME. Remote Control starts by itself: the
+# user setting remoteControlAtStartup is on.
 #
 # With --claude --handoff the script reads a handoff note from standard input
 # and pastes it into the new session as its first prompt. The note goes
@@ -39,9 +40,9 @@ fast-forwards the local base branch first.
 Options:
   -b, --base BRANCH  Base branch for a new branch. Default: the default branch
                      of the repository (the branch that origin/HEAD points to).
-  -c, --claude       Start Claude Code in the new window, rename the session
-                     to NAME, and enable Remote Control. NAME must then use
-                     only letters, digits, '.', '_' and '-'.
+  -c, --claude       Start Claude Code in the new window and rename the
+                     session to NAME. NAME must then use only letters,
+                     digits, '.', '_' and '-'.
   -d, --detach       Do not switch to the new window.
   -H, --handoff      Read a handoff note from standard input and paste it
                      into the new Claude session as its first prompt, so
@@ -408,10 +409,6 @@ wait_for '^❯' 45 || fail "the new session did not show its input prompt"
 
 send_command "/rename $name"
 wait_for "Session renamed to: $name" 20 || fail "the session was not renamed"
-
-send_command "/rc"
-# Do not wait for the link: a narrow pane breaks it across lines.
-wait_for 'remote-control is active' 30 || fail "Remote Control did not start"
 
 echo "name=$name"
 
